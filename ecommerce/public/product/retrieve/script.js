@@ -1,5 +1,8 @@
 let allProducts = [];
 
+const PRODUCT_REVIEWS_API = "/api/product/review/product";
+const COMMENT_API = "/api/comment";
+
 document.addEventListener("DOMContentLoaded", () => {
   const username = localStorage.getItem("username") || "User";
   document.getElementById("navUsername").textContent = username;
@@ -12,26 +15,81 @@ document.addEventListener("DOMContentLoaded", () => {
   loadProducts();
 });
 
-// =============================================================
-// TODO: Implement this function to create a comment
-// This function should:
-// 1. Read the review ID and comment text from the form
-// 2. Send a POST request to /api/comment/create
-// 3. Display a success or error message
-// =============================================================
-function createComment(reviewId) {
-  // TODO: Students to implement this function
+function getCurrentMemberId() {
+  const token = localStorage.getItem("token");
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    return payload.member_id ?? payload.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
-// =============================================================
-// TODO: Implement this function to delete a comment
-// This function should:
-// 1. Read the comment ID from the form
-// 2. Send a DELETE request to /api/comment/delete
-// 3. Display a success or error message
-// =============================================================
-function deleteComment(commentId) {
-  // TODO: Students to implement this function
+async function createComment(reviewId, parentCommentId = null, reviewAuthorId = null) {
+  const token = localStorage.getItem("token");
+  const msgEl = document.getElementById(`commentMsg-${reviewId}`);
+  const input = parentCommentId
+    ? document.getElementById(`replyInput-${reviewId}-${parentCommentId}`)
+    : document.getElementById(`commentInput-${reviewId}`);
+  const commentText = input ? input.value : "";
+
+  try {
+    const res = await fetch(`${COMMENT_API}/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reviewId, parentCommentId, commentText }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (msgEl) {
+        msgEl.textContent = data.error || data.message || "Failed to post comment.";
+        msgEl.className = "message error comment-msg";
+      }
+      return;
+    }
+    await loadCommentsIntoBox(reviewId, reviewAuthorId);
+  } catch {
+    if (msgEl) {
+      msgEl.textContent = "Network error while posting comment.";
+      msgEl.className = "message error comment-msg";
+    }
+  }
+}
+
+async function deleteComment(commentId, reviewId = null, reviewAuthorId = null) {
+  const token = localStorage.getItem("token");
+  const msgEl = reviewId ? document.getElementById(`commentMsg-${reviewId}`) : null;
+
+  try {
+    const res = await fetch(`${COMMENT_API}/delete`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ commentId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (msgEl) {
+        msgEl.textContent = data.error || data.message || "Failed to delete comment.";
+        msgEl.className = "message error comment-msg";
+      }
+      return;
+    }
+    if (reviewId) {
+      await loadCommentsIntoBox(reviewId, reviewAuthorId);
+    }
+  } catch {
+    if (msgEl) {
+      msgEl.textContent = "Network error while deleting comment.";
+      msgEl.className = "message error comment-msg";
+    }
+  }
 }
 
 async function loadProducts() {
@@ -88,9 +146,150 @@ function renderProducts(products) {
           <button class="btn-review" onclick="goToReview(${p.id}, '${encodeURIComponent(p.name)}')">
             ✍️ Write a Review
           </button>
+          <button type="button" class="btn-reviews-toggle" onclick="toggleProductReviews(${p.id})">
+            Reviews
+          </button>
+          <div id="productReviews-${p.id}" class="product-reviews-panel hidden"></div>
         </div>
       </div>`;
   }).join("");
+}
+
+async function toggleProductReviews(productId) {
+  const panel = document.getElementById(`productReviews-${productId}`);
+  if (!panel) return;
+
+  const isOpening = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden");
+  if (!isOpening || panel.dataset.loaded === "true") return;
+
+  panel.innerHTML = `<p class="comment-muted">Loading reviews...</p>`;
+
+  try {
+    const res = await fetch(`${PRODUCT_REVIEWS_API}/${productId}`);
+    const data = await res.json();
+    const reviews = data.reviews || [];
+
+    if (!reviews.length) {
+      panel.innerHTML = `<p class="comment-muted">No reviews yet.</p>`;
+      panel.dataset.loaded = "true";
+      return;
+    }
+
+    panel.innerHTML = reviews.map((rev) => {
+      const reviewId = rev.review_id ?? rev.id;
+      const authorId = rev.member_id;
+      const username = rev.username ?? `Member #${authorId}`;
+      const rating = Number(rev.rating) || 0;
+      const stars = "★".repeat(rating) + "☆".repeat(Math.max(0, 5 - rating));
+      const updated = rev.last_updated ? new Date(rev.last_updated).toLocaleString() : "";
+
+      return `
+        <div class="review-item">
+          <div class="review-item-header">
+            <strong>${username}</strong>
+            <span class="review-stars">${stars}</span>
+          </div>
+          <div class="review-item-text">${rev.review_text}</div>
+          <div class="review-item-footer">
+            <span class="review-date">${updated}</span>
+            <button type="button" class="btn-comments-toggle" onclick="toggleReviewComments(${reviewId}, ${authorId})">
+              Comments
+            </button>
+          </div>
+          <div id="reviewComments-${reviewId}" class="review-comments-panel hidden"></div>
+        </div>
+      `;
+    }).join("");
+
+    panel.dataset.loaded = "true";
+  } catch {
+    panel.innerHTML = `<p class="comment-muted">Failed to load reviews.</p>`;
+  }
+}
+
+async function toggleReviewComments(reviewId, reviewAuthorId) {
+  const panel = document.getElementById(`reviewComments-${reviewId}`);
+  if (!panel) return;
+
+  const isOpening = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden");
+  if (!isOpening) return;
+
+  await loadCommentsIntoBox(reviewId, reviewAuthorId);
+}
+
+function buildCommentTree(rows) {
+  const map = new Map();
+  const roots = [];
+  rows.forEach((row) => map.set(row.comment_id, { ...row, replies: [] }));
+  rows.forEach((row) => {
+    const node = map.get(row.comment_id);
+    if (row.parent_comment_id && map.has(row.parent_comment_id)) {
+      map.get(row.parent_comment_id).replies.push(node);
+    } else {
+      roots.push(node);
+    }
+  });
+  return roots;
+}
+
+function renderCommentNodes(nodes, reviewId, reviewAuthorId, currentMemberId, depth = 0) {
+  if (!nodes.length) return "";
+  return nodes.map((c) => {
+    const canDelete = currentMemberId && Number(c.member_id) === Number(currentMemberId);
+    const created = c.created_at ? new Date(c.created_at).toLocaleString() : "";
+    return `
+      <div class="comment-node" style="margin-left:${depth * 12}px;">
+        <div class="comment-meta"><strong>${c.username}</strong> · ${created}</div>
+        <div class="comment-body">${c.comment_text}</div>
+        <div class="comment-actions">
+          <button type="button" class="comment-link-btn" onclick="toggleReplyForm(${reviewId}, ${c.comment_id})">Reply</button>
+          ${canDelete ? `<button type="button" class="comment-link-btn danger" onclick="deleteComment(${c.comment_id}, ${reviewId}, ${reviewAuthorId})">Delete</button>` : ""}
+        </div>
+        <div id="replyForm-${reviewId}-${c.comment_id}" class="comment-form-row hidden" style="margin-top:4px;">
+          <input type="text" id="replyInput-${reviewId}-${c.comment_id}" class="comment-input" placeholder="Write a reply..."/>
+          <button type="button" class="comment-btn" onclick="createComment(${reviewId}, ${c.comment_id}, ${reviewAuthorId})">Post</button>
+        </div>
+        ${renderCommentNodes(c.replies, reviewId, reviewAuthorId, currentMemberId, depth + 1)}
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadCommentsIntoBox(reviewId, reviewAuthorId) {
+  const panel = document.getElementById(`reviewComments-${reviewId}`);
+  if (!panel) return;
+
+  try {
+    const res = await fetch(`${COMMENT_API}/retrieve/${reviewId}`);
+    const data = await res.json();
+    const currentMemberId = getCurrentMemberId();
+    const tree = buildCommentTree(data.comments || []);
+    const isAuthor = currentMemberId && Number(reviewAuthorId) === Number(currentMemberId);
+
+    const topLevelForm = isAuthor
+      ? `<p class="comment-muted">Review author: reply to other members' comments below.</p>`
+      : `
+        <div class="comment-form-row">
+          <input type="text" id="commentInput-${reviewId}" class="comment-input" placeholder="Add a comment..."/>
+          <button type="button" class="comment-btn" onclick="createComment(${reviewId}, null, ${reviewAuthorId})">Post</button>
+        </div>
+      `;
+
+    panel.innerHTML = `
+      ${topLevelForm}
+      <div id="commentMsg-${reviewId}" class="message hidden comment-msg"></div>
+      ${renderCommentNodes(tree, reviewId, reviewAuthorId, currentMemberId) || `<p class="comment-muted">No comments yet.</p>`}
+    `;
+  } catch {
+    panel.innerHTML = `<p class="comment-muted">Failed to load comments.</p>`;
+  }
+}
+
+function toggleReplyForm(reviewId, parentCommentId) {
+  const form = document.getElementById(`replyForm-${reviewId}-${parentCommentId}`);
+  if (form) form.classList.toggle("hidden");
 }
 
 function filterProducts() {

@@ -22,6 +22,16 @@ module.exports.getReviews = async function getReviews(req, res) {
     }
 };
 
+module.exports.getProductReviews = async function getProductReviews(req, res) {
+    try {
+        const { productId } = req.params;
+        const reviews = await reviewModel.getProductReviews(productId);
+        return res.status(200).json({ reviews });
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+};
+
 module.exports.updateReview = async function updateReview(req, res) {
     try {
         const memberId = req.user.member_id || req.user.id;
