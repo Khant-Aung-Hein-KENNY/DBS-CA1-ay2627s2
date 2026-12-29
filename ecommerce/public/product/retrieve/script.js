@@ -1,320 +1,450 @@
 let allProducts = [];
 
 const PRODUCT_REVIEWS_API = "/api/product/review/product";
-const COMMENT_API = "/api/comment";
+const COMMENT_API = "/api/product/comment";
 
 document.addEventListener("DOMContentLoaded", () => {
-  const username = localStorage.getItem("username") || "User";
-  document.getElementById("navUsername").textContent = username;
+  document.getElementById("navUsername").textContent =
+    localStorage.getItem("username") || "User";
 
-  const token = localStorage.getItem("token");
-  if (!token) {
+  if (!localStorage.getItem("token")) {
     window.location.href = "/auth/login";
     return;
   }
+
   loadProducts();
 });
 
-function getCurrentMemberId() {
-  const token = localStorage.getItem("token");
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.member_id ?? payload.id ?? null;
-  } catch {
-    return null;
-  }
+function el(tag, className = "", text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
 }
 
-async function createComment(reviewId, parentCommentId = null, reviewAuthorId = null) {
-  const token = localStorage.getItem("token");
-  const msgEl = document.getElementById(`commentMsg-${reviewId}`);
-  const input = parentCommentId
-    ? document.getElementById(`replyInput-${reviewId}-${parentCommentId}`)
-    : document.getElementById(`commentInput-${reviewId}`);
-  const commentText = input ? input.value : "";
-
-  try {
-    const res = await fetch(`${COMMENT_API}/create`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ reviewId, parentCommentId, commentText }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      if (msgEl) {
-        msgEl.textContent = data.error || data.message || "Failed to post comment.";
-        msgEl.className = "message error comment-msg";
-      }
-      return;
-    }
-    await loadCommentsIntoBox(reviewId, reviewAuthorId);
-  } catch {
-    if (msgEl) {
-      msgEl.textContent = "Network error while posting comment.";
-      msgEl.className = "message error comment-msg";
-    }
-  }
+function button(label, className, action) {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
 }
 
-async function deleteComment(commentId, reviewId = null, reviewAuthorId = null) {
+async function api(url, method = "GET", body) {
+  const headers = {};
   const token = localStorage.getItem("token");
-  const msgEl = reviewId ? document.getElementById(`commentMsg-${reviewId}`) : null;
 
-  try {
-    const res = await fetch(`${COMMENT_API}/delete`, {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ commentId }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      if (msgEl) {
-        msgEl.textContent = data.error || data.message || "Failed to delete comment.";
-        msgEl.className = "message error comment-msg";
-      }
-      return;
-    }
-    if (reviewId) {
-      await loadCommentsIntoBox(reviewId, reviewAuthorId);
-    }
-  } catch {
-    if (msgEl) {
-      msgEl.textContent = "Network error while deleting comment.";
-      msgEl.className = "message error comment-msg";
-    }
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  const data = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    throw new Error(
+      data?.error || data?.message || `${method} ${url} failed (${res.status}).`
+    );
   }
+
+  if (data === null) {
+    throw new Error(`${method} ${url} did not return JSON.`);
+  }
+
+  if (data.success === false) {
+    throw new Error(data.error || data.message || "Request failed.");
+  }
+
+  return data;
 }
 
 async function loadProducts() {
-  const token = localStorage.getItem("token");
+  const grid = document.getElementById("productGrid");
+  const count = document.getElementById("productCount");
+
   try {
-    const res = await fetch("/api/product/retrieve/all", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-    if (data.success) {
-      allProducts = data.products;
-      renderProducts(allProducts);
-    } else {
-      showError(data.message);
+    const data = await api("/api/product/retrieve/all");
+
+    if (!Array.isArray(data.products)) {
+      throw new Error("The product endpoint did not return a products array.");
     }
-  } catch (err) {
-    showError("Failed to load products. Please try again.");
+
+    allProducts = data.products;
+    filterProducts();
+  } catch (error) {
+    grid.replaceChildren();
+    count.textContent = "Products unavailable";
+    showError(error.message);
   }
 }
 
 function renderProducts(products) {
   const grid = document.getElementById("productGrid");
-  const countEl = document.getElementById("productCount");
 
-  countEl.textContent = `Showing ${products.length} product${products.length !== 1 ? "s" : ""}`;
+  document.getElementById("productCount").textContent =
+    `Showing ${products.length} product${products.length === 1 ? "" : "s"}`;
 
-  if (products.length === 0) {
-    grid.innerHTML = `
-      <div class="no-results">
-        <div class="no-results-icon">🔍</div>
-        <h3>No products found</h3>
-        <p>Try adjusting your search or filter.</p>
-      </div>`;
+  grid.replaceChildren();
+
+  if (!products.length) {
+    const empty = el("div", "no-results");
+    empty.append(
+      el("h3", "", "No products found"),
+      el("p", "", "Try adjusting your search or filter.")
+    );
+    grid.append(empty);
     return;
   }
 
-  grid.innerHTML = products.map((p) => {
-    const stockClass = p.stockQuantity === 0 ? "out" : p.stockQuantity < 20 ? "low" : "";
-    const stockLabel = p.stockQuantity === 0 ? "Out of Stock" : `${p.stockQuantity} in stock`;
-    return `
-      <div class="product-card">
-        <div class="product-image-wrapper">
-          <div class="product-image-placeholder">🍶</div>
-          <span class="product-type-badge">${p.productType || "Bottle"}</span>
-        </div>
-        <div class="product-body">
-          <div class="product-name">${p.name}</div>
-          <div class="product-description">${p.description || "No description available."}</div>
-          <div class="product-country">🌏 Made in ${p.country || "N/A"}</div>
-          <div class="product-meta">
-            <span class="product-price">S$${parseFloat(p.unitPrice).toFixed(2)}</span>
-            <span class="product-stock ${stockClass}">${stockLabel}</span>
-          </div>
-          <button class="btn-review" onclick="goToReview(${p.id}, '${encodeURIComponent(p.name)}')">
-            ✍️ Write a Review
-          </button>
-          <button type="button" class="btn-reviews-toggle" onclick="toggleProductReviews(${p.id})">
-            Reviews
-          </button>
-          <div id="productReviews-${p.id}" class="product-reviews-panel hidden"></div>
-        </div>
-      </div>`;
-  }).join("");
-}
+  for (const product of products) {
+    const productId = product.id ?? product.product_id;
+    const card = el("div", "product-card");
+    const image = el("div", "product-image-wrapper");
 
-async function toggleProductReviews(productId) {
-  const panel = document.getElementById(`productReviews-${productId}`);
-  if (!panel) return;
+    image.append(
+      el("div", "product-image-placeholder", "🍶"),
+      el("span", "product-type-badge", product.productType || "Bottle")
+    );
 
-  const isOpening = panel.classList.contains("hidden");
-  panel.classList.toggle("hidden");
-  if (!isOpening || panel.dataset.loaded === "true") return;
+    const body = el("div", "product-body");
+    const meta = el("div", "product-meta");
+    const stock = Number(product.stockQuantity);
+    const stockClass = stock === 0 ? " out" : stock < 20 ? " low" : "";
+    const price = Number(product.unitPrice);
 
-  panel.innerHTML = `<p class="comment-muted">Loading reviews...</p>`;
+    const stockLabel = !Number.isFinite(stock)
+      ? "Stock unavailable"
+      : stock === 0
+        ? "Out of Stock"
+        : `${stock} in stock`;
 
-  try {
-    const res = await fetch(`${PRODUCT_REVIEWS_API}/${productId}`);
-    const data = await res.json();
-    const reviews = data.reviews || [];
+    meta.append(
+      el("span", "product-price", Number.isFinite(price) ? `S$${price.toFixed(2)}` : "—"),
+      el("span", `product-stock${stockClass}`, stockLabel)
+    );
 
-    if (!reviews.length) {
-      panel.innerHTML = `<p class="comment-muted">No reviews yet.</p>`;
-      panel.dataset.loaded = "true";
-      return;
-    }
+    const panel = el("div", "product-reviews-panel hidden");
 
-    panel.innerHTML = reviews.map((rev) => {
-      const reviewId = rev.review_id ?? rev.id;
-      const authorId = rev.member_id;
-      const username = rev.username ?? `Member #${authorId}`;
-      const rating = Number(rev.rating) || 0;
-      const stars = "★".repeat(rating) + "☆".repeat(Math.max(0, 5 - rating));
-      const updated = rev.last_updated ? new Date(rev.last_updated).toLocaleString() : "";
+    body.append(
+      el("div", "product-name", product.name),
+      el("div", "product-description", product.description || "No description available."),
+      el("div", "product-country", `Made in ${product.country || "N/A"}`),
+      meta,
+      button("Write a Review", "btn-review", () => goToReview(productId, product.name)),
+      button("Reviews", "btn-reviews-toggle", () => toggleProductReviews(productId, panel)),
+      panel
+    );
 
-      return `
-        <div class="review-item">
-          <div class="review-item-header">
-            <strong>${username}</strong>
-            <span class="review-stars">${stars}</span>
-          </div>
-          <div class="review-item-text">${rev.review_text}</div>
-          <div class="review-item-footer">
-            <span class="review-date">${updated}</span>
-            <button type="button" class="btn-comments-toggle" onclick="toggleReviewComments(${reviewId}, ${authorId})">
-              Comments
-            </button>
-          </div>
-          <div id="reviewComments-${reviewId}" class="review-comments-panel hidden"></div>
-        </div>
-      `;
-    }).join("");
-
-    panel.dataset.loaded = "true";
-  } catch {
-    panel.innerHTML = `<p class="comment-muted">Failed to load reviews.</p>`;
+    card.append(image, body);
+    grid.append(card);
   }
 }
 
-async function toggleReviewComments(reviewId, reviewAuthorId) {
-  const panel = document.getElementById(`reviewComments-${reviewId}`);
-  if (!panel) return;
-
-  const isOpening = panel.classList.contains("hidden");
+async function toggleProductReviews(productId, panel) {
+  const opening = panel.classList.contains("hidden");
   panel.classList.toggle("hidden");
-  if (!isOpening) return;
 
-  await loadCommentsIntoBox(reviewId, reviewAuthorId);
+  if (!opening || panel.dataset.loaded || panel.dataset.loading) return;
+
+  panel.dataset.loading = "true";
+  panel.replaceChildren(el("p", "comment-muted", "Loading reviews..."));
+
+  try {
+    const data = await api(`${PRODUCT_REVIEWS_API}/${encodeURIComponent(productId)}`);
+
+    if (!Array.isArray(data.reviews)) {
+      throw new Error("The product review endpoint did not return a reviews array.");
+    }
+
+    panel.replaceChildren();
+
+    if (!data.reviews.length) {
+      panel.append(el("p", "comment-muted", "No reviews yet."));
+    }
+
+    for (const review of data.reviews) {
+      const reviewId = review.reviewId ?? review.review_id ?? review.id;
+      const authorId = review.memberId ?? review.member_id;
+
+      if (reviewId == null || authorId == null) {
+        panel.append(el("p", "message error", "A review is missing its ID or author ID."));
+        continue;
+      }
+
+      const item = el("div", "review-item");
+      const heading = el("div", "review-item-header");
+      const rating = Math.min(5, Math.max(0, Math.trunc(Number(review.rating) || 0)));
+      const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+
+      heading.append(
+        el("strong", "", review.username ?? `Member #${authorId}`),
+        el("span", "review-stars", stars)
+      );
+
+      const footer = el("div", "review-item-footer");
+      const updated = formatDate(review.lastUpdated ?? review.last_updated);
+      if (updated) footer.append(el("span", "review-date", updated));
+
+      const comments = el("div", "review-comments-panel");
+      comments.append(el("p", "comment-muted", "Loading comments..."));
+
+      item.append(
+        heading,
+        el("div", "review-item-text", review.reviewText ?? review.review_text ?? ""),
+        footer,
+        comments
+      );
+
+      panel.append(item);
+      loadCommentsIntoBox(reviewId, authorId, comments);
+    }
+
+    panel.dataset.loaded = "true";
+  } catch (error) {
+    panel.replaceChildren(el("p", "message error", error.message));
+  } finally {
+    delete panel.dataset.loading;
+  }
+}
+
+function formatDate(value) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  if (value === "") return "";
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
 }
 
 function buildCommentTree(rows) {
-  const map = new Map();
+  const nodes = new Map();
   const roots = [];
-  rows.forEach((row) => map.set(row.comment_id, { ...row, replies: [] }));
-  rows.forEach((row) => {
-    const node = map.get(row.comment_id);
-    if (row.parent_comment_id && map.has(row.parent_comment_id)) {
-      map.get(row.parent_comment_id).replies.push(node);
+
+  for (const row of rows) {
+    const commentId = row.commentId ?? row.comment_id;
+
+    if (commentId == null) {
+      throw new Error("The comment API returned a row without a comment ID.");
+    }
+
+    nodes.set(String(commentId), {
+      comment_id: commentId,
+      member_id: row.memberId ?? row.member_id,
+      username: row.username,
+      parent_comment_id: row.parentCommentId ?? row.parent_comment_id ?? null,
+      comment_text: row.commentText ?? row.comment_text ?? "",
+      created_at: row.createdAt ?? row.created_at,
+      likes_count: row.likesCount ?? row.likes_count ?? 0,
+      dislikes_count: row.dislikesCount ?? row.dislikes_count ?? 0,
+      user_reaction: row.userReaction ?? row.user_reaction ?? null,
+      replies: [],
+    });
+  }
+
+  for (const node of nodes.values()) {
+    const parent = node.parent_comment_id == null
+      ? null
+      : nodes.get(String(node.parent_comment_id));
+
+    if (parent && parent !== node) {
+      parent.replies.push(node);
     } else {
       roots.push(node);
     }
-  });
+  }
+
   return roots;
 }
 
-function renderCommentNodes(nodes, reviewId, reviewAuthorId, currentMemberId, depth = 0) {
-  if (!nodes.length) return "";
-  return nodes.map((c) => {
-    const canDelete = currentMemberId && Number(c.member_id) === Number(currentMemberId);
-    const created = c.created_at ? new Date(c.created_at).toLocaleString() : "";
-    return `
-      <div class="comment-node" style="margin-left:${depth * 12}px;">
-        <div class="comment-meta"><strong>${c.username}</strong> · ${created}</div>
-        <div class="comment-body">${c.comment_text}</div>
-        <div class="comment-actions">
-          <button type="button" class="comment-link-btn" onclick="toggleReplyForm(${reviewId}, ${c.comment_id})">Reply</button>
-          ${canDelete ? `<button type="button" class="comment-link-btn danger" onclick="deleteComment(${c.comment_id}, ${reviewId}, ${reviewAuthorId})">Delete</button>` : ""}
-        </div>
-        <div id="replyForm-${reviewId}-${c.comment_id}" class="comment-form-row hidden" style="margin-top:4px;">
-          <input type="text" id="replyInput-${reviewId}-${c.comment_id}" class="comment-input" placeholder="Write a reply..."/>
-          <button type="button" class="comment-btn" onclick="createComment(${reviewId}, ${c.comment_id}, ${reviewAuthorId})">Post</button>
-        </div>
-        ${renderCommentNodes(c.replies, reviewId, reviewAuthorId, currentMemberId, depth + 1)}
-      </div>
-    `;
-  }).join("");
-}
-
-async function loadCommentsIntoBox(reviewId, reviewAuthorId) {
-  const panel = document.getElementById(`reviewComments-${reviewId}`);
-  if (!panel) return;
-
+async function loadCommentsIntoBox(reviewId, reviewAuthorId, panel) {
   try {
-    const res = await fetch(`${COMMENT_API}/retrieve/${reviewId}`);
-    const data = await res.json();
-    const currentMemberId = getCurrentMemberId();
-    const tree = buildCommentTree(data.comments || []);
-    const isAuthor = currentMemberId && Number(reviewAuthorId) === Number(currentMemberId);
+    const data = await api(`${COMMENT_API}/review/${encodeURIComponent(reviewId)}`);
 
-    const topLevelForm = isAuthor
-      ? `<p class="comment-muted">Review author: reply to other members' comments below.</p>`
-      : `
-        <div class="comment-form-row">
-          <input type="text" id="commentInput-${reviewId}" class="comment-input" placeholder="Add a comment..."/>
-          <button type="button" class="comment-btn" onclick="createComment(${reviewId}, null, ${reviewAuthorId})">Post</button>
-        </div>
-      `;
+    if (!Array.isArray(data.comments) || data.viewerId == null) {
+      throw new Error("The comment endpoint did not return comments and viewerId.");
+    }
 
-    panel.innerHTML = `
-      ${topLevelForm}
-      <div id="commentMsg-${reviewId}" class="message hidden comment-msg"></div>
-      ${renderCommentNodes(tree, reviewId, reviewAuthorId, currentMemberId) || `<p class="comment-muted">No comments yet.</p>`}
-    `;
-  } catch {
-    panel.innerHTML = `<p class="comment-muted">Failed to load comments.</p>`;
+    const ctx = {
+      reviewId,
+      reviewAuthorId: String(reviewAuthorId),
+      viewerId: String(data.viewerId),
+      panel,
+      message: el("div", "message hidden comment-msg"),
+      busy: false,
+    };
+
+    const content = document.createDocumentFragment();
+
+    if (ctx.viewerId === ctx.reviewAuthorId) {
+      content.append(
+        el("p", "comment-muted", "You can reply to other members on your review.")
+      );
+    } else {
+      content.append(commentForm(ctx));
+    }
+
+    content.append(ctx.message);
+
+    const roots = buildCommentTree(data.comments);
+
+    if (!roots.length) {
+      content.append(el("p", "comment-muted", "No comments yet."));
+    }
+
+    for (const comment of roots) {
+      content.append(renderCommentNode(comment, ctx));
+    }
+
+    panel.replaceChildren(content);
+  } catch (error) {
+    panel.replaceChildren(
+      el("p", "message error", error.message),
+      button("Retry", "comment-link-btn", () =>
+        loadCommentsIntoBox(reviewId, reviewAuthorId, panel)
+      )
+    );
   }
 }
 
-function toggleReplyForm(reviewId, parentCommentId) {
-  const form = document.getElementById(`replyForm-${reviewId}-${parentCommentId}`);
-  if (form) form.classList.toggle("hidden");
+async function changeComment(ctx, url, method, body) {
+  if (ctx.busy) return;
+
+  ctx.busy = true;
+  ctx.message.className = "message hidden comment-msg";
+
+  try {
+    await api(url, method, body);
+    await loadCommentsIntoBox(ctx.reviewId, ctx.reviewAuthorId, ctx.panel);
+  } catch (error) {
+    ctx.message.textContent = error.message;
+    ctx.message.className = "message error comment-msg";
+  } finally {
+    ctx.busy = false;
+  }
+}
+
+function commentForm(ctx, parentCommentId = null) {
+  const form = el("form", "comment-form-row");
+  const input = el("input", "comment-input");
+
+  input.type = "text";
+  input.placeholder = parentCommentId == null ? "Add a comment..." : "Write a reply...";
+  input.setAttribute("aria-label", input.placeholder);
+
+  const submit = el("button", "comment-btn", "Post");
+  submit.type = "submit";
+  form.append(input, submit);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    changeComment(ctx, `${COMMENT_API}/create`, "POST", {
+      reviewId: ctx.reviewId,
+      parentCommentId,
+      commentText: input.value,
+    });
+  });
+
+  return form;
+}
+
+function renderCommentNode(comment, ctx, depth = 0) {
+  const node = el("div", "comment-node");
+  if (depth > 0) node.style.marginLeft = "12px";
+
+  const meta = el("div", "comment-meta");
+  meta.append(el("strong", "", comment.username ?? `Member #${comment.member_id}`));
+
+  const created = formatDate(comment.created_at);
+  if (created) meta.append(document.createTextNode(` · ${created}`));
+
+  const actions = el("div", "comment-actions");
+  const commentId = encodeURIComponent(comment.comment_id);
+  const reaction = Number(comment.user_reaction ?? 0);
+
+  function reactionButton(label, value, count) {
+    const active = reaction === value;
+    const btn = button(
+      `${label} ${count ?? 0}`,
+      `comment-link-btn${active ? " active" : ""}`,
+      () => changeComment(ctx, `${COMMENT_API}/${commentId}/react`, "POST", {
+        reaction: value,
+      })
+    );
+
+    btn.setAttribute("aria-pressed", String(active));
+    return btn;
+  }
+
+  actions.append(
+    reactionButton("Like", 1, comment.likes_count),
+    reactionButton("Dislike", -1, comment.dislikes_count)
+  );
+
+  const isOwnComment = String(comment.member_id) === ctx.viewerId;
+  const isReviewAuthor = ctx.viewerId === ctx.reviewAuthorId;
+
+  const replyForm = !isReviewAuthor || !isOwnComment
+    ? commentForm(ctx, comment.comment_id)
+    : null;
+
+  if (replyForm) {
+    replyForm.classList.add("hidden");
+
+    actions.append(button("Reply", "comment-link-btn", () => {
+      replyForm.classList.toggle("hidden");
+
+      if (!replyForm.classList.contains("hidden")) {
+        replyForm.querySelector("input").focus();
+      }
+    }));
+  }
+
+  if (isOwnComment) {
+    actions.append(button("Delete", "comment-link-btn danger", () =>
+      changeComment(ctx, `${COMMENT_API}/delete/${commentId}`, "DELETE")
+    ));
+  }
+
+  node.append(meta, el("div", "comment-body", comment.comment_text), actions);
+
+  if (replyForm) node.append(replyForm);
+
+  for (const reply of comment.replies) {
+    node.append(renderCommentNode(reply, ctx, depth + 1));
+  }
+
+  return node;
 }
 
 function filterProducts() {
-  const search = document.getElementById("searchInput").value.toLowerCase();
+  const search = document.getElementById("searchInput").value.trim().toLowerCase();
   const category = document.getElementById("categoryFilter").value;
   const sort = document.getElementById("sortFilter").value;
 
-  let filtered = allProducts.filter((p) => {
-    const matchSearch =
-      p.name.toLowerCase().includes(search) ||
-      (p.description && p.description.toLowerCase().includes(search));
-    const matchCategory = !category || p.productType === category;
-    return matchSearch && matchCategory;
+  const filtered = allProducts.filter((product) => {
+    const matchesText =
+      String(product.name ?? "").toLowerCase().includes(search) ||
+      String(product.description ?? "").toLowerCase().includes(search);
+
+    return matchesText && (!category || product.productType === category);
   });
 
   if (sort === "price-asc") filtered.sort((a, b) => a.unitPrice - b.unitPrice);
-  else if (sort === "price-desc") filtered.sort((a, b) => b.unitPrice - a.unitPrice);
-  else if (sort === "name-asc") filtered.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "price-desc") filtered.sort((a, b) => b.unitPrice - a.unitPrice);
+
+  if (sort === "name-asc") {
+    filtered.sort((a, b) => String(a.name ?? "").localeCompare(b.name ?? ""));
+  }
 
   renderProducts(filtered);
 }
 
 function goToReview(productId, productName) {
   localStorage.setItem("selectedProductId", productId);
-  localStorage.setItem("selectedProductName", decodeURIComponent(productName));
+  localStorage.setItem("selectedProductName", productName ?? "");
   window.location.href = "/review/create";
 }
 
@@ -323,8 +453,8 @@ function logout() {
   window.location.href = "/auth/login";
 }
 
-function showError(msg) {
-  const el = document.getElementById("message");
-  el.textContent = msg;
-  el.className = "message error";
+function showError(message) {
+  const node = document.getElementById("message");
+  node.textContent = message;
+  node.className = "message error";
 }

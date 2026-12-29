@@ -1,32 +1,35 @@
 const { query } = require("../config/database");
 
-const createComment = async (reviewId, memberId, parentCommentId, commentText) => {
-  const parentId = parentCommentId ? Number(parentCommentId) : null;
-  const result = await query(
-    "CALL public.create_comment($1, $2, $3, $4)",
-    [Number(reviewId), Number(memberId), parentId, commentText]
-  );
-  return result.rows?.[0] ?? { success: true };
+module.exports.createComment = async function (
+  reviewId,
+  memberId,
+  parentCommentId,
+  commentText
+) {
+  await query("CALL public.create_comment($1, $2, $3, $4)", [
+    reviewId,
+    memberId,
+    parentCommentId,
+    commentText,
+  ]);
 };
 
-const getComments = async (reviewId) => {
+module.exports.getComments = async function (reviewId, memberId) {
   const result = await query(
-    "SELECT * FROM public.get_comments($1)",
-    [Number(reviewId)]
+    "SELECT * FROM public.get_comments($1::integer, $2::integer)",
+    [reviewId, memberId]
   );
+
   return result.rows;
 };
 
-const deleteComment = async (commentId, memberId) => {
-  const result = await query(
-    "CALL public.delete_comment($1, $2)",
-    [Number(commentId), Number(memberId)]
-  );
-  return result.rows?.[0] ?? { success: true };
+module.exports.deleteComment = async function (commentId, memberId) {
+  await query("CALL public.delete_comment($1, $2)", [commentId, memberId]);
 };
 
-module.exports = {
-  createComment,
-  getComments,
-  deleteComment,
+module.exports.reactComment = async function (commentId, memberId, reaction) {
+  await query(
+    "CALL public.react_comment($1::integer, $2::integer, $3::smallint)",
+    [commentId, memberId, reaction]
+  );
 };
