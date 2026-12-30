@@ -1,10 +1,152 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>My Reviews - HydroMax Shop</title>
-  <link rel="stylesheet" href="/product/retrieve/style.css"/>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Reviews – HydroMax Shop</title>
+  <link rel="stylesheet" href="/product/retrieve/style.css">
+  <style>
+    .my-reviews {
+      max-width: 1080px;
+      margin-inline: auto;
+    }
+
+    .my-reviews [hidden] {
+      display: none !important;
+    }
+
+    .mr-toolbar {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .mr-toolbar label {
+      display: grid;
+      gap: 5px;
+      font-size: .88rem;
+      font-weight: 600;
+    }
+
+    .mr-toolbar select, .mr-btn {
+      font: inherit;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: #17364b;
+    }
+
+    .mr-count {
+      margin: 0 0 8px auto;
+      color: #526579;
+      font-size: .88rem;
+    }
+
+    .mr-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      align-items: start;
+      gap: 16px;
+    }
+
+    .mr-card {
+      min-width: 0;
+      padding: 20px;
+      border: 1px solid #e0e8ef;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 4px 14px #18394e0d;
+      overflow-wrap: anywhere;
+    }
+
+    .mr-heading, .mr-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mr-heading {
+      justify-content: space-between;
+    }
+
+    .mr-heading h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .mr-stars {
+      color: #9c5208;
+      margin: 8px 0;
+      letter-spacing: 1px;
+    }
+
+    .mr-text {
+      margin: 8px 0 12px;
+      white-space: pre-wrap;
+    }
+
+    .mr-muted {
+      color: #526579;
+      font-size: .85rem;
+    }
+
+    .mr-thread {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e0e8ef;
+    }
+
+    .mr-thread summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #1b597a;
+    }
+
+    .mr-comment {
+      margin-top: 10px;
+      padding: 8px 0 4px 12px;
+      border-left: 2px solid #d5e5ee;
+    }
+
+    .mr-comment p {
+      margin: 4px 0;
+      white-space: pre-wrap;
+    }
+
+    .mr-actions {
+      margin-top: 16px;
+    }
+
+    .mr-btn {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .mr-btn:disabled {
+      cursor: not-allowed;
+      opacity: .55;
+    }
+
+    .mr-delete {
+      color: #a42620;
+      background: #fff5f4;
+      border-color: #efc7c3;
+    }
+
+    .mr-notice {
+      margin: 10px 0;
+      color: #526579;
+      font-size: .85rem;
+    }
+
+    .mr-error {
+      color: #a42620;
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
@@ -13,31 +155,92 @@
       <span class="nav-welcome">Welcome, <strong id="navUsername">User</strong></span>
       <a href="/product/retrieve" class="nav-link">Products</a>
       <a href="/review/create" class="nav-link">Write a Review</a>
-      <button class="btn-logout" onclick="logout()">Logout</button>
+      <button id="logoutButton" type="button" class="btn-logout">Logout</button>
     </div>
   </nav>
 
-  <div class="page-header">
+  <header class="page-header">
     <div class="page-header-inner">
       <h1>My Reviews</h1>
-      <p>View, update, or delete your submitted reviews</p>
+      <p>Manage your reviews and read the conversations underneath them.</p>
     </div>
-  </div>
+  </header>
 
-  <main class="main-content">
-    <div id="message" class="message hidden"></div>
+  <main class="main-content my-reviews">
+    <div class="mr-toolbar">
+      <label for="reviewFilter">
+        Filter
+        <select id="reviewFilter">
+          <option value="all">All reviews</option>
+          <option value="with-comments">With comments</option>
+          <option value="without-comments">Without comments</option>
+        </select>
+      </label>
 
-    <div id="inlineDeleteBox" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
-      <strong style="font-size:0.9rem;">Delete Review</strong>
-      <label for="inlineDeleteReviewId" style="font-size:0.85rem;">ID</label>
-      <input type="number" id="inlineDeleteReviewId" readonly style="width:72px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;"/>
-      <button type="button" class="btn-review" style="background:#c0392b;padding:6px 12px;" onclick="confirmInlineDelete()">Delete</button>
-      <button type="button" class="btn-review" style="background:#64748b;padding:6px 12px;" onclick="cancelInlineDelete()">Cancel</button>
+      <label for="reviewSort">
+        Sort
+        <select id="reviewSort">
+          <option value="recent">Most recent</option>
+          <option value="likes">Most likes</option>
+          <option value="dislikes">Most dislikes</option>
+        </select>
+      </label>
+
+      <p id="reviewCount" class="mr-count" aria-live="polite"></p>
     </div>
 
-    <div id="reviewsContainer" class="product-grid" style="gap:14px;"></div>
+    <p id="message" role="status">Loading your reviews…</p>
+    <div id="reviewsContainer" class="mr-list"></div>
   </main>
 
-  <script src="/review/retrieve/all/script.js"></script>
+  <dialog id="updateReviewDialog" aria-labelledby="updateReviewTitle">
+  <form id="updateReviewForm">
+    <h2 id="updateReviewTitle">Update review</h2>
+    <p id="updateReviewProduct"></p>
+
+    <p>
+      <label for="updateReviewRating">Rating</label>
+      <select id="updateReviewRating" required>
+        <option value="1">1 star</option>
+        <option value="2">2 stars</option>
+        <option value="3">3 stars</option>
+        <option value="4">4 stars</option>
+        <option value="5">5 stars</option>
+      </select>
+    </p>
+
+    <p>
+      <label for="updateReviewText">Review</label><br>
+      <textarea id="updateReviewText" rows="6" cols="36" required></textarea>
+    </p>
+
+    <p id="updateReviewError" class="mr-error" role="alert"></p>
+
+    <div class="mr-actions">
+      <button id="updateReviewCancel" type="button" class="mr-btn">Cancel</button>
+      <button id="updateReviewSubmit" type="submit" class="mr-btn">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="deleteReviewDialog" aria-labelledby="deleteReviewTitle">
+  <form id="deleteReviewForm">
+    <h2 id="deleteReviewTitle">Delete review?</h2>
+    <p id="deleteReviewProduct"></p>
+    <p>This will also delete the review’s comments and replies.</p>
+    <p id="deleteReviewError" class="mr-error" role="alert"></p>
+
+    <div class="mr-actions">
+      <button id="deleteReviewCancel" type="button" class="mr-btn" autofocus>Cancel</button>
+      <button id="deleteReviewSubmit" type="submit" class="mr-btn mr-delete">
+        Confirm deletion
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/review/retrieve/all/script.js" defer></script>
+<script src="/review/update/script.js" defer></script>
+<script src="/review/delete/script.js" defer></script>
 </body>
 </html>
