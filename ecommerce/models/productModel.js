@@ -1,7 +1,15 @@
 const { query } = require("../config/database");
 
-const getAllProducts = async () => {
-  const result = await query("SELECT * FROM public.product ORDER BY id");
+const getAllProducts = async (memberId) => {
+  const result = await query(
+    `SELECT p.*, flags.purchased_by_me
+     FROM public.product AS p
+     JOIN public.get_product_purchase_flags($1) AS flags
+       ON flags.product_id = p.id
+     ORDER BY p.id`,
+    [memberId]
+  );
+
   return result.rows;
 };
 
@@ -21,6 +29,7 @@ const getProductWithReviews = async (id) => {
      ORDER BY r.updated_at DESC`,
     [id]
   );
+
   return { product: product.rows[0], reviews: reviews.rows };
 };
 

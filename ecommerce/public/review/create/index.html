@@ -1,196 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Write a Review – HydroMax Shop</title>
-  <link rel="stylesheet" href="/product/retrieve/style.css"/>
-
-  <style>
-    body.write-review-page {
-      margin: 0;
-      background: #f0f4f8;
-    }
-
-    .wr-layout {
-      box-sizing: border-box;
-      width: min(940px, calc(100% - 32px));
-      margin: 32px auto 48px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(210px, 280px);
-      gap: 20px;
-      align-items: start;
-    }
-
-    .wr-card,
-    .wr-tips {
-      box-sizing: border-box;
-      min-width: 0;
-      padding: clamp(18px, 4vw, 30px);
-      border: 1px solid #dce8ee;
-      border-radius: 18px;
-    }
-
-    .wr-card {
-      background:
-        linear-gradient(90deg, #1b6ca8, #2c7a7b) top / 100% 5px no-repeat,
-        #fff;
-      box-shadow: 0 10px 28px rgba(20, 54, 74, .08);
-    }
-
-    .wr-kicker {
-      margin: 0 0 6px;
-      color: #17646c;
-      font-size: .75rem;
-      font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-
-    .wr-card h2,
-    .wr-tips h2 {
-      margin: 0 0 8px;
-      color: #17364b;
-    }
-
-    .wr-intro,
-    .wr-hint,
-    .wr-tips li {
-      color: #526579;
-      line-height: 1.5;
-    }
-
-    .wr-form {
-      display: grid;
-      gap: 16px;
-      margin-top: 20px;
-    }
-
-    .wr-form [hidden] {
-      display: none !important;
-    }
-
-    .wr-field label {
-      display: block;
-      margin-bottom: 6px;
-      color: #17364b;
-      font-weight: 650;
-    }
-
-    .wr-field :is(input, select, textarea) {
-      box-sizing: border-box;
-      display: block;
-      width: 100%;
-      min-width: 0;
-      padding: 11px 12px;
-      border: 1px solid #b7c9d5;
-      border-radius: 10px;
-      background: #fff;
-      color: #17364b;
-      font: inherit;
-    }
-
-    .wr-field textarea {
-      min-height: 120px;
-      resize: vertical;
-    }
-
-    .wr-field :is(input, select, textarea):focus-visible,
-    .wr-submit:focus-visible {
-      outline: 3px solid #1b6ca8;
-      outline-offset: 2px;
-    }
-
-    .wr-hint {
-      margin: 6px 0 0;
-      font-size: .85rem;
-    }
-
-    .wr-product {
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: #eaf5fa;
-      color: #17364b;
-      overflow-wrap: anywhere;
-    }
-
-    .wr-product strong {
-      display: block;
-      margin-top: 4px;
-    }
-
-    .wr-submit {
-      padding: 12px;
-      border: 0;
-      border-radius: 10px;
-      background: linear-gradient(120deg, #1b6ca8, #226d70);
-      color: #fff;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .wr-submit:hover:not(:disabled) {
-      background: #175a7b;
-    }
-
-    .wr-submit:disabled {
-      opacity: .65;
-      cursor: wait;
-    }
-
-    .wr-message {
-      margin: 16px 0 0;
-      padding: 10px 12px;
-      border-radius: 10px;
-    }
-
-    .wr-message:empty {
-      margin: 0;
-      padding: 0;
-    }
-
-    .wr-message[data-state="error"] {
-      background: #fff0ef;
-      color: #8c2520;
-    }
-
-    .wr-message[data-state="success"] {
-      background: #e7f6ec;
-      color: #195a36;
-    }
-
-    .wr-tips {
-      background: #eaf5f7;
-    }
-
-    .wr-tips h2 {
-      font-size: 1.15rem;
-    }
-
-    .wr-tips ul {
-      margin: 12px 0 0;
-      padding-left: 20px;
-    }
-
-    .wr-tips li + li {
-      margin-top: 8px;
-    }
-
-    @media (max-width: 700px) {
-      .wr-layout {
-        grid-template-columns: minmax(0, 1fr);
-        margin-top: 20px;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="/product/retrieve/style.css">
+  <link rel="stylesheet" href="/review/create/style.css">
+  <script src="/review/create/script.js" defer></script>
 </head>
 <body class="write-review-page">
   <nav class="navbar">
-    <div class="nav-brand">
-      <span class="nav-icon" aria-hidden="true">💧</span>
-      <span>HydroMax Shop</span>
-    </div>
+    <div class="nav-brand">HydroMax Shop</div>
 
     <div class="nav-links">
       <span class="nav-welcome">Welcome, <strong id="navUsername">User</strong></span>
@@ -203,7 +23,7 @@
   <header class="page-header">
     <div class="page-header-inner">
       <h1>Write a Review</h1>
-      <p>Share your experience with a purchased product</p>
+      <p>Share your experience with a product from a completed order.</p>
     </div>
   </header>
 
@@ -211,58 +31,69 @@
     <section class="wr-card" aria-labelledby="reviewFormTitle">
       <p class="wr-kicker">HydroMax community</p>
       <h2 id="reviewFormTitle">How was your purchase?</h2>
-      <p class="wr-intro">Tell other shoppers what worked for you and what didn’t.</p>
 
       <p id="message" class="wr-message" role="status"></p>
 
       <form id="createReviewForm" class="wr-form">
-        <div id="selectedProductBanner" class="wr-product" hidden>
-          <span>Reviewing</span>
-          <strong id="selectedProductDisplay"></strong>
-        </div>
-
-        <div id="productIdGroup" class="wr-field">
-          <label for="productId">Product ID</label>
-          <input id="productId" type="number" min="1" step="1"
-                 placeholder="e.g. 12" required/>
+        <div class="wr-field">
+          <label for="productId">Product</label>
+          <select id="productId" aria-describedby="productHint" required disabled>
+            <option value="">Loading products…</option>
+          </select>
+          <p id="productHint" class="wr-muted">
+            Choose a product you bought in a completed order.
+          </p>
+          <button id="retryProducts" class="wr-link-button" type="button" hidden>
+            Retry loading products
+          </button>
         </div>
 
         <div class="wr-field">
           <label for="rating">Overall rating</label>
           <select id="rating" required>
             <option value="">Choose a rating</option>
-            <option value="5">5 stars — Excellent</option>
-            <option value="4">4 stars — Good</option>
-            <option value="3">3 stars — Okay</option>
-            <option value="2">2 stars — Disappointing</option>
-            <option value="1">1 star — Poor</option>
+            <option value="5">5 — Excellent</option>
+            <option value="4">4 — Good</option>
+            <option value="3">3 — Okay</option>
+            <option value="2">2 — Disappointing</option>
+            <option value="1">1 — Poor</option>
           </select>
         </div>
 
         <div class="wr-field">
           <label for="reviewText">Your review</label>
-          <textarea id="reviewText" rows="5" required aria-describedby="reviewHint"
+          <textarea id="reviewText" rows="5" required
                     placeholder="What did you like? What could be better?"></textarea>
-          <p id="reviewHint" class="wr-hint">
-            One specific detail is more helpful than “good product.”
-          </p>
         </div>
 
-        <button id="submitReview" type="submit" class="wr-submit">Post review</button>
+        <div class="wr-actions">
+          <button id="submitReview" class="wr-submit" type="submit" disabled>
+            Post review
+          </button>
+          <a id="viewMyReviews" class="wr-link" href="/review/retrieve/all" hidden>
+            View My Reviews
+          </a>
+        </div>
       </form>
     </section>
 
-    <aside class="wr-tips" aria-labelledby="reviewTipsTitle">
-      <p class="wr-kicker">Quick tips</p>
-      <h2 id="reviewTipsTitle">What makes a useful review?</h2>
-      <ul>
-        <li>Say what you used it for.</li>
-        <li>Mention one thing that stood out, like size, comfort, or build quality.</li>
-        <li>Tell shoppers what you wish you’d known before buying.</li>
-      </ul>
+    <aside class="wr-preview" aria-labelledby="previewTitle">
+      <p class="wr-kicker">Product preview</p>
+      <h2 id="previewTitle">Selected product</h2>
+
+      <div id="previewEmpty" class="wr-preview-empty">
+        <p id="previewStatus" role="status">Loading products…</p>
+        <a class="wr-link" href="/product/retrieve">Browse products</a>
+      </div>
+
+      <div id="previewDetails" hidden>
+        <img id="previewImage" class="wr-preview-image" alt="" hidden>
+        <p id="previewCategory" class="wr-category" hidden></p>
+        <h3 id="previewName"></h3>
+        <p id="previewPrice" class="wr-price" hidden></p>
+        <p id="previewDescription" class="wr-description" hidden></p>
+      </div>
     </aside>
   </main>
-
-  <script src="/review/create/script.js"></script>
 </body>
 </html>

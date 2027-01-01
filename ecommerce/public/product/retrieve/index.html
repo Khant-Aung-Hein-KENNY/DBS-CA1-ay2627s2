@@ -1,28 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>All Products – HydroMax Shop</title>
-  <link rel="stylesheet" href="/product/retrieve/style.css"/>
+  <link rel="stylesheet" href="/product/retrieve/style.css">
 </head>
 <body>
-
-  <!-- Navbar -->
   <nav class="navbar">
     <div class="nav-brand">
       <span class="nav-icon">💧</span>
       <span>HydroMax Shop</span>
     </div>
+
     <div class="nav-links">
       <span class="nav-welcome">Welcome, <strong id="navUsername">User</strong></span>
       <a href="/review/retrieve/all" class="nav-link">My Reviews</a>
       <a href="/review/create" class="nav-link">Write a Review</a>
-      <button class="btn-logout" onclick="logout()">Logout</button>
+      <button type="button" class="btn-logout" onclick="logout()">Logout</button>
     </div>
   </nav>
 
-  <!-- Page Header -->
   <div class="page-header">
     <div class="page-header-inner">
       <h1>Our Products</h1>
@@ -30,13 +28,13 @@
     </div>
   </div>
 
-  <!-- Main Content -->
   <main class="main-content">
-
-    <!-- Search & Filter Bar -->
     <div class="filter-bar">
-      <input type="text" id="searchInput" placeholder="Search products..." class="search-input" oninput="filterProducts()"/>
-      <select id="categoryFilter" class="filter-select" onchange="filterProducts()">
+      <input type="text" id="searchInput" placeholder="Search products..."
+             aria-label="Search products" class="search-input" oninput="filterProducts()">
+
+      <select id="categoryFilter" class="filter-select"
+              aria-label="Product category" onchange="filterProducts()">
         <option value="">All Categories</option>
         <option value="Classic Bottle">Classic Bottle</option>
         <option value="Insulated Bottle">Insulated Bottle</option>
@@ -52,7 +50,15 @@
         <option value="Tea Bottle">Tea Bottle</option>
         <option value="Eco Bottle">Eco Bottle</option>
       </select>
-      <select id="sortFilter" class="filter-select" onchange="filterProducts()">
+
+      <select id="purchaseFilter" class="filter-select"
+              aria-label="Purchase history" onchange="filterProducts()" disabled>
+        <option value="all">All products</option>
+        <option value="purchased">Purchased by me</option>
+      </select>
+
+      <select id="sortFilter" class="filter-select"
+              aria-label="Sort products" onchange="filterProducts()">
         <option value="default">Sort By: Default</option>
         <option value="price-asc">Price: Low to High</option>
         <option value="price-desc">Price: High to Low</option>
@@ -60,17 +66,13 @@
       </select>
     </div>
 
-    <!-- Stats Bar -->
     <div class="stats-bar">
-      <span id="productCount">Loading products...</span>
+      <span id="productCount" role="status">Loading products...</span>
     </div>
 
-    <!-- Message -->
-    <div id="message" class="message hidden"></div>
+    <div id="message" class="message hidden" role="alert"></div>
 
-    <!-- Product Grid -->
     <div class="product-grid" id="productGrid">
-      <!-- Skeleton loaders -->
       <div class="product-card skeleton"></div>
       <div class="product-card skeleton"></div>
       <div class="product-card skeleton"></div>
@@ -78,7 +80,6 @@
       <div class="product-card skeleton"></div>
       <div class="product-card skeleton"></div>
     </div>
-
   </main>
 
   <footer class="footer">

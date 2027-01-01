@@ -1,4 +1,5 @@
 let allProducts = [];
+let productsLoaded = false;
 
 const PRODUCT_REVIEWS_API = "/api/product/review/product";
 const COMMENT_API = "/api/product/comment";
@@ -64,6 +65,7 @@ async function api(url, method = "GET", body) {
 async function loadProducts() {
   const grid = document.getElementById("productGrid");
   const count = document.getElementById("productCount");
+  const purchaseFilter = document.getElementById("purchaseFilter");
 
   try {
     const data = await api("/api/product/retrieve/all");
@@ -72,8 +74,22 @@ async function loadProducts() {
       throw new Error("The product endpoint did not return a products array.");
     }
 
-    allProducts = data.products;
+    allProducts = data.products.map((product) => ({
+      ...product,
+      productType: product.productType ?? product.product_type,
+      unitPrice: product.unitPrice ?? product.unit_price,
+      stockQuantity: product.stockQuantity ?? product.stock_quantity,
+      purchasedByMe: product.purchasedByMe ?? product.purchased_by_me,
+    }));
+
+    productsLoaded = true;
     filterProducts();
+
+    if (allProducts.every((product) => typeof product.purchasedByMe === "boolean")) {
+      purchaseFilter.disabled = false;
+    } else {
+      showError("Purchase filtering is unavailable. Restart the server with the updated product API.");
+    }
   } catch (error) {
     grid.replaceChildren();
     count.textContent = "Products unavailable";
@@ -81,20 +97,25 @@ async function loadProducts() {
   }
 }
 
-function renderProducts(products) {
+function renderProducts(products, purchasedOnly = false) {
   const grid = document.getElementById("productGrid");
+  const label = purchasedOnly ? "purchased product" : "product";
 
   document.getElementById("productCount").textContent =
-    `Showing ${products.length} product${products.length === 1 ? "" : "s"}`;
+    `Showing ${products.length} ${label}${products.length === 1 ? "" : "s"}`;
 
   grid.replaceChildren();
 
   if (!products.length) {
     const empty = el("div", "no-results");
+
     empty.append(
-      el("h3", "", "No products found"),
-      el("p", "", "Try adjusting your search or filter.")
+      el("h3", "", purchasedOnly ? "No purchased products found" : "No products found"),
+      el("p", "", purchasedOnly
+        ? "No products from your completed orders match these filters."
+        : "Try adjusting your search or filter.")
     );
+
     grid.append(empty);
     return;
   }
@@ -186,6 +207,7 @@ async function toggleProductReviews(productId, panel) {
 
       const footer = el("div", "review-item-footer");
       const updated = formatDate(review.lastUpdated ?? review.last_updated);
+
       if (updated) footer.append(el("span", "review-date", updated));
 
       const comments = el("div", "review-comments-panel");
@@ -420,8 +442,11 @@ function renderCommentNode(comment, ctx, depth = 0) {
 }
 
 function filterProducts() {
+  if (!productsLoaded) return;
+
   const search = document.getElementById("searchInput").value.trim().toLowerCase();
   const category = document.getElementById("categoryFilter").value;
+  const purchasedOnly = document.getElementById("purchaseFilter").value === "purchased";
   const sort = document.getElementById("sortFilter").value;
 
   const filtered = allProducts.filter((product) => {
@@ -429,7 +454,9 @@ function filterProducts() {
       String(product.name ?? "").toLowerCase().includes(search) ||
       String(product.description ?? "").toLowerCase().includes(search);
 
-    return matchesText && (!category || product.productType === category);
+    return matchesText
+      && (!category || product.productType === category)
+      && (!purchasedOnly || product.purchasedByMe === true);
   });
 
   if (sort === "price-asc") filtered.sort((a, b) => a.unitPrice - b.unitPrice);
@@ -439,7 +466,7 @@ function filterProducts() {
     filtered.sort((a, b) => String(a.name ?? "").localeCompare(b.name ?? ""));
   }
 
-  renderProducts(filtered);
+  renderProducts(filtered, purchasedOnly);
 }
 
 function goToReview(productId, productName) {

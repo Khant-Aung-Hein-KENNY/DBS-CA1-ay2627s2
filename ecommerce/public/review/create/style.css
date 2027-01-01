@@ -1,5 +1,6 @@
 body.write-review-page {
   margin: 0;
+  background: #f0f4f8;
 }
 
 .write-review-page .wr-layout {
@@ -7,13 +8,17 @@ body.write-review-page {
   width: min(940px, calc(100% - 32px));
   margin: 32px auto 48px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(210px, 280px);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 290px);
   align-items: start;
+  gap: 20px;
+}
+
+.wr-layout [hidden] {
+  display: none !important;
 }
 
 .wr-card,
-.wr-tips {
+.wr-preview {
   box-sizing: border-box;
   min-width: 0;
   padding: clamp(18px, 4vw, 30px);
@@ -28,6 +33,11 @@ body.write-review-page {
   box-shadow: 0 10px 28px rgba(20, 54, 74, .08);
 }
 
+.wr-preview {
+  background: #eaf5f7;
+  overflow-wrap: anywhere;
+}
+
 .wr-kicker {
   margin: 0 0 6px;
   color: #17646c;
@@ -38,16 +48,15 @@ body.write-review-page {
 }
 
 .wr-card h2,
-.wr-tips h2 {
+.wr-preview h2,
+.wr-preview h3 {
   margin: 0 0 8px;
   color: #17364b;
 }
 
-.wr-intro,
-.wr-hint,
-.wr-tips li {
-  color: #526579;
-  line-height: 1.5;
+.wr-preview h2,
+.wr-preview h3 {
+  font-size: 1.12rem;
 }
 
 .wr-form {
@@ -63,7 +72,7 @@ body.write-review-page {
   font-weight: 650;
 }
 
-.wr-field :is(input, select, textarea) {
+.wr-field :is(select, textarea) {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -81,28 +90,68 @@ body.write-review-page {
   resize: vertical;
 }
 
-.wr-field :is(input, select, textarea):focus-visible,
-.wr-submit:focus-visible {
+.wr-layout :is(select, textarea, button, a):focus-visible {
   outline: 3px solid #1b6ca8;
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.wr-hint {
+.wr-muted,
+.wr-preview-empty p,
+.wr-description {
+  color: #526579;
+  line-height: 1.5;
+}
+
+.wr-muted {
   margin: 6px 0 0;
   font-size: .85rem;
 }
 
-.wr-product {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #eaf5fa;
-  color: #17364b;
-  overflow-wrap: anywhere;
+.wr-preview-empty {
+  padding: 14px;
+  border: 1px dashed #9ebac6;
+  border-radius: 12px;
 }
 
-.wr-product strong {
+.wr-preview-empty p {
+  margin: 0 0 8px;
+}
+
+.wr-preview-image {
   display: block;
-  margin-top: 4px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.wr-category {
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #d7ecf0;
+  color: #245963;
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.wr-price {
+  margin: 0 0 8px;
+  color: #17364b;
+  font-weight: 700;
+}
+
+.wr-description {
+  margin: 0;
+  font-size: .9rem;
+}
+
+.wr-actions {
+  display: grid;
+  gap: 10px;
 }
 
 .wr-submit {
@@ -121,8 +170,24 @@ body.write-review-page {
 }
 
 .wr-submit:disabled {
-  opacity: .65;
-  cursor: wait;
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.wr-link,
+.wr-link-button {
+  color: #175a7b;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.wr-link-button {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 
 .wr-message {
@@ -144,23 +209,6 @@ body.write-review-page {
 .wr-message[data-state="success"] {
   background: #e7f6ec;
   color: #195a36;
-}
-
-.wr-tips {
-  background: #eaf5f7;
-}
-
-.wr-tips h2 {
-  font-size: 1.15rem;
-}
-
-.wr-tips ul {
-  margin: 12px 0 0;
-  padding-left: 20px;
-}
-
-.wr-tips li + li {
-  margin-top: 8px;
 }
 
 @media (max-width: 700px) {
